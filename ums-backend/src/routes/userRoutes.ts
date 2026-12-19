@@ -1,13 +1,28 @@
 import express from 'express';
-import { register, login, updateProfile, getUsers, getUserByIdController, deleteProfile } from '../controllers/userController';
+import {
+  deleteProfile,
+  getSession,
+  getUser,
+  getUsers,
+  login,
+  logout,
+  register,
+  updateProfile,
+} from '../controllers/userController';
+import { requireAuth, requireSelf } from '../middleware/auth';
+import { loginLimiter, registerLimiter } from '../middleware/rateLimit';
 
 const router = express.Router();
 
-router.post('/register', register);
-router.post('/login', login);
+router.post('/register', registerLimiter, register);
+router.post('/login', loginLimiter, login);
+router.post('/logout', logout);
+
+router.use(requireAuth);
+router.get('/me', getSession);
 router.get('/', getUsers);
-router.get('/:id', getUserByIdController);
-router.put('/:id', updateProfile);
-router.delete('/:id', deleteProfile);
+router.get('/:id', getUser);
+router.put('/:id', requireSelf, updateProfile);
+router.delete('/:id', requireSelf, deleteProfile);
 
 export default router;
