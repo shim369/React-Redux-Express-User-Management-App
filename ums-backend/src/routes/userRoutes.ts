@@ -9,7 +9,7 @@ import {
   register,
   updateProfile,
 } from '../controllers/userController';
-import { requireAuth, requireSelf } from '../middleware/auth';
+import { requireAuth, requireSelfOrAdmin } from '../middleware/auth';
 import { loginLimiter, registerLimiter } from '../middleware/rateLimit';
 
 const router = express.Router();
@@ -22,7 +22,7 @@ router.use(requireAuth);
 router.get('/me', getSession);
 router.get('/', getUsers);
 router.get('/:id', getUser);
-router.put('/:id', requireSelf, updateProfile);
-router.delete('/:id', requireSelf, deleteProfile);
+router.put('/:id', requireSelfOrAdmin, updateProfile);
+router.delete('/:id', requireSelfOrAdmin, deleteProfile);
 
 export default router;

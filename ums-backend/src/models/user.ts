@@ -1,21 +1,27 @@
 import pool from '../db';
 
+export type Role = 'user' | 'admin';
+export type Status = 'active' | 'suspended';
+
 /** What the API may return. The password hash is never part of it. */
 export interface User {
   id: number;
   username: string;
   email: string;
-  created_at: Date;
+  /** Null for users from before the date was recorded. */
+  created_at: Date | null;
+  role: Role;
+  status: Status;
 }
 
 export interface UserWithPassword extends User {
   password: string;
 }
 
-const PUBLIC_COLUMNS = 'id, username, email, created_at';
+const PUBLIC_COLUMNS = 'id, username, email, created_at, role, status';
 
 export const getAllUsers = async (): Promise<User[]> => {
-  const result = await pool.query<User>(`SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY created_at DESC, id DESC`);
+  const result = await pool.query<User>(`SELECT ${PUBLIC_COLUMNS} FROM users ORDER BY created_at DESC NULLS LAST, id DESC`);
   return result.rows;
 };
 
@@ -41,17 +47,21 @@ export const createUser = async (username: string, email: string, passwordHash: 
   return result.rows[0]!;
 };
 
-/** Keeps the current password when passwordHash is null. */
-export const updateUser = async (
-  id: number,
-  username: string,
-  email: string,
-  passwordHash: string | null
-): Promise<User | null> => {
+export interface UserChanges {
+  username: string;
+  email: string;
+  passwordHash?: string;
+  role?: Role;
+  status?: Status;
+}
+
+/** Keeps the current value of everything left out. */
+export const updateUser = async (id: number, changes: UserChanges): Promise<User | null> => {
   const result = await pool.query<User>(
-    `UPDATE users SET username = $1, email = $2, password = COALESCE($3, password)
-     WHERE id = $4 RETURNING ${PUBLIC_COLUMNS}`,
-    [username, email, passwordHash, id]
+    `UPDATE users SET username = $1, email = $2, password = COALESCE($3, password),
+       role = COALESCE($4, role), status = COALESCE($5, status)
+     WHERE id = $6 RETURNING ${PUBLIC_COLUMNS}`,
+    [changes.username, changes.email, changes.passwordHash, changes.role, changes.status, id]
   );
   return result.rows[0] ?? null;
 };
