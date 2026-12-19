@@ -1,99 +1,129 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { RootState } from "../../redux/store";
+import { Link } from "react-router";
+import { errorMessage } from "../../api/client";
+import { fetchUsers } from "../../api/userApi";
 import { setUsers } from "../../redux/slices/userSlice";
-import { useLocation, useNavigate } from "react-router";
-import { fetchUsers, fetchUserById, deleteUserById } from "../../api/userApi";
+import { RootState } from "../../redux/store";
+import { joinedDate, matchesSearch, timeLeft } from "../../utils/user";
+import Avatar from "../Common/Avatar";
+import Icon from "../Common/Icon";
 
 const UserList = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const users = useSelector((state: RootState) => state.user.users);
-  const location = useLocation();
-  const isDashboard = location.pathname === "/dashboard";
-  const isAuthenticated = useSelector(
-    (state: RootState) => state.auth.status === 'authenticated'
-  );
-  const userId = useSelector((state: RootState) => state.auth.user?.id);
+  const { user: currentUser, expiresAt } = useSelector((state: RootState) => state.auth);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const loadUsers = async () => {
-      try {
-        const data =
-          isDashboard && userId
-            ? [await fetchUserById(userId)]
-            : await fetchUsers();
-
-        dispatch(setUsers(data));
-      } catch (error) {
-        console.error("Error loading users:", error);
-      }
+    let active = true;
+    fetchUsers()
+      .then((data) => active && dispatch(setUsers(data)))
+      .catch((error) => active && setError(errorMessage(error, "Could not load the users.")))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
     };
+  }, [dispatch]);
 
-    loadUsers();
-  }, [dispatch, isDashboard, userId]);
-
-  const handleDelete = async (id: number) => {
-    if (window.confirm("Delete this user?")) {
-      try {
-        await deleteUserById(id);
-        dispatch(setUsers(users.filter((user) => user.id !== id)));
-        alert("User deleted successfully");
-      } catch (error) {
-        console.error("Error deleting user:", error);
-        alert("Error deleting user");
-      }
-    }
-  };
-
-  const handleEdit = (id: number) => {
-    navigate(`/profile/${id}`);
-  };
+  const shown = users.filter((user) => matchesSearch(user, search));
+  const emptyText = loading ? "Loading…" : search ? "No users match your search." : "No users yet.";
 
   return (
-    <div>
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Username</th>
-            <th>Email</th>
-            <th>Registration Date</th>
-            {isAuthenticated && isDashboard && <th>Edit</th>}
-            {isAuthenticated && isDashboard && <th>Delete</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {users.length > 0 ? (
-            users.map((user) => (
-              <tr key={user.id}>
-                <td>{user.id}</td>
-                <td>{user.username}</td>
-                <td>{user.email}</td>
-                <td>{new Date(user.created_at).toLocaleDateString()}</td>
-                {isAuthenticated && isDashboard && (
-                  <>
-                    <td>
-                      <button onClick={() => handleEdit(user.id)}>Edit</button>
-                    </td>
-                    <td>
-                      <button onClick={() => handleDelete(user.id)}>
-                        Delete
-                      </button>
-                    </td>
-                  </>
-                )}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={isAuthenticated && isDashboard ? 6 : 4}>
-                No users available
-              </td>
-            </tr>
+    <div className="page page-users">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Dashboard</p>
+          <h1>Users</h1>
+        </div>
+        <div className="page-actions">
+          <label className="search">
+            <Icon name="search" size={16} />
+            <input
+              type="search"
+              aria-label="Search by name or email"
+              placeholder="Search by name or email"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <Link to="/register" className="button button-primary">
+            <Icon name="plus" size={16} strokeWidth={2.5} />
+            Add user
+          </Link>
+        </div>
+      </header>
+
+      <section aria-label="Summary" className="summary">
+        <div className="summary-card">
+          <p className="summary-label">Registered users</p>
+          <p className="summary-count">{loading && users.length === 0 ? "–" : users.length}</p>
+        </div>
+        <div className="summary-card">
+          <p className="summary-label">Signed in as</p>
+          <p className="summary-name">{currentUser?.username}</p>
+          {expiresAt && (
+            <p className="summary-label">Session (JWT) expires in {timeLeft(expiresAt)}</p>
           )}
-        </tbody>
-      </table>
+        </div>
+        <div className="summary-card summary-card-accent">
+          <p className="summary-label">Security</p>
+          <p className="summary-security">Passwords hashed with bcrypt</p>
+        </div>
+      </section>
+
+      {error && (
+        <p role="alert" className="notice notice-error">
+          {error}
+        </p>
+      )}
+
+      {!error && (
+        <section aria-label="User list" className="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Joined</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((user) => (
+                <tr key={user.id}>
+                  <td>
+                    <div className="table-user">
+                      <Avatar user={user} />
+                      <span>{user.username}</span>
+                    </div>
+                  </td>
+                  <td>{user.email}</td>
+                  <td>{joinedDate(user)}</td>
+                  <td>
+                    <Link
+                      to={`/profile/${user.id}`}
+                      className="button button-small"
+                      aria-label={`View ${user.username}`}
+                    >
+                      View
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="table-empty">
+                    {emptyText}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 };

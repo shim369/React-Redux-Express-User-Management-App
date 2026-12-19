@@ -1,25 +1,22 @@
-import ReactDOM from 'react-dom/client';
-import { Provider } from 'react-redux';
-import { restoreSession, watchSession } from './redux/session';
-import { store } from './redux/store';
+import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
+import { createRoot } from "react-dom/client";
+import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router";
-import App from './App';
+import App from "./App";
 import "./index.css";
+import { restoreSession, watchSession } from "./redux/session";
+import { store } from "./redux/store";
+import { applyTextSize, loadTextSize } from "./utils/textSize";
 
+applyTextSize(loadTextSize());
 watchSession(store);
 void restoreSession(store);
 
-const rootElement = document.getElementById('root');
-
-if (rootElement) {
-  const root = ReactDOM.createRoot(rootElement);
-  root.render(
-    <Provider store={store}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </Provider>
-  );
-} else {
-  console.error("Root element not found. Make sure your HTML file has an element with an ID of 'root'.");
-}
+createRoot(document.getElementById("root")!).render(
+  <Provider store={store}>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </Provider>
+);
