@@ -1,42 +1,25 @@
-import axios from "axios";
-import { User } from "../types/user";
+import { Session, User } from "../types/user";
+import { client } from "./client";
 
-const apiBaseUrl = process.env.REACT_APP_API_BASE_URL;
-
-export const loginUser = async (
-  email: string,
-  password: string
-): Promise<{
-  token: string;
-  user: User;
-  success: boolean;
-  message?: string;
-}> => {
-  try {
-    const response = await axios.post(`${apiBaseUrl}/login`, {
-      email,
-      password,
-    });
-    return response.data;
-  } catch (error) {
-    console.error("Login failed", error);
-    throw error;
-  }
+export const loginUser = async (email: string, password: string): Promise<Session> => {
+  const response = await client.post<Session>("/login", { email, password });
+  return response.data;
 };
 
 export const registerUser = async (
   username: string,
   email: string,
   password: string
-): Promise<{ user: User; success: boolean; message?: string }> => {
-  try {
-    const response = await axios.post(
-      `${apiBaseUrl}/register`,
-      { username, email, password }
-    );
-    return response.data;
-  } catch (error) {
-    console.error("Registration failed", error);
-    throw error;
-  }
+): Promise<User> => {
+  const response = await client.post<User>("/register", { username, email, password });
+  return response.data;
+};
+
+export const logoutUser = async (): Promise<void> => {
+  await client.post("/logout");
+};
+
+export const fetchSession = async (): Promise<Session> => {
+  const response = await client.get<Session>("/me");
+  return response.data;
 };

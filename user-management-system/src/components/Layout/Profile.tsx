@@ -1,122 +1,73 @@
-import { User } from '../../types/user';
-import { useState, useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { setProfile } from '../../redux/slices/userSlice';
-import { RootState } from '../../redux/store';
-import { useNavigate, useParams } from 'react-router-dom';
-import { fetchUserProfile, updateUserProfile } from '../../api/userApi';
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, useParams } from "react-router";
+import { errorMessage } from "../../api/client";
+import { fetchUserById } from "../../api/userApi";
+import { setProfile } from "../../redux/slices/userSlice";
+import { RootState } from "../../redux/store";
+import { joinedDate } from "../../utils/user";
+import Avatar from "../Common/Avatar";
+import Icon from "../Common/Icon";
+import DeleteUser from "./DeleteUser";
+import EditProfile from "./EditProfile";
 
 const Profile = () => {
-  const { userId } = useParams<{ userId: string }>();
   const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const profile = useSelector((state: RootState) => state.user.profile as User | null);
-
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
+  const profile = useSelector((state: RootState) => state.user.profile);
+  // Without an id in the URL, this is the signed-in user's own profile.
+  const userId = useParams<{ userId: string }>().userId ?? String(currentUserId);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (userId) {
-      const fetchProfile = async () => {
-        const token = localStorage.getItem('authToken');
-        try {
-          const userProfile = await fetchUserProfile(userId, token);
-          dispatch(setProfile(userProfile));
-        } catch (error) {
-          console.error('Failed to fetch profile:', error);
-        }
-      };
-      fetchProfile();
-    }
+    let active = true;
+    setError("");
+    dispatch(setProfile(null));
+    fetchUserById(userId)
+      .then((user) => active && dispatch(setProfile(user)))
+      .catch((error) => active && setError(errorMessage(error, "Could not load this profile.")));
+    return () => {
+      active = false;
+    };
   }, [dispatch, userId]);
-  
-  const handleSave = async () => {
-    try {
-      if (userId) {
-        const updateData: Partial<User> = { username, email };
-  
-        if (password) {
-          updateData.password = password;
-        }
-  
-        await updateUserProfile(userId, updateData);
-  
-        if (profile && profile.id) {
-          dispatch(setProfile({ ...profile, username, email }));
-        } else {
-          alert('Failed to update profile. Please try again.');
-        }
-  
-        alert('Profile updated successfully');
-        navigate('/');
-      }
-    } catch (error) {
-      console.error('Failed to update profile:', error);
-      alert('Failed to update profile. Please try again.');
-    }
-  };
 
-  useEffect(() => {
-    if (profile) {
-      setUsername(profile.username);
-      setEmail(profile.email);
-    }
-  }, [profile]);
-  
-  if (!profile) {
-    return <div>Loading...</div>;
-  }
+  const isSelf = profile?.id === currentUserId;
 
   return (
-    <div className='edit-profile'>
-      <h2>Profile</h2>
+    <div className="page">
+      <Link to="/" className="back-link">
+        <Icon name="back" size={16} />
+        Back to users
+      </Link>
 
-      <div>
-        <label>ID</label>
-        <span>{profile.id}</span>
-      </div>
+      {error && (
+        <p role="alert" className="notice notice-error">
+          {error}
+        </p>
+      )}
+      {!profile && !error && <p role="status">Loading…</p>}
 
-      <div>
-        <label>Registration Date</label>
-        <span>{profile.created_at ? new Date(profile.created_at).toLocaleDateString() : 'N/A'}</span>
-      </div>
+      {profile && (
+        <>
+          <section aria-label="Profile header" className="card profile-header">
+            <Avatar user={profile} large />
+            <div className="profile-title">
+              <h1>{profile.username}</h1>
+              <p>
+                {profile.email} · Joined {joinedDate(profile)}
+              </p>
+            </div>
+            {isSelf && <span className="badge">You</span>}
+          </section>
 
-      <div>
-        <label>Username</label>
-        <input 
-          id="username"
-          type="text" 
-          value={username} 
-          autoComplete="off" 
-          onChange={(e) => setUsername(e.target.value)} 
-        />
-      </div>
-
-      <div>
-        <label>Email</label>
-        <input 
-          id="email"
-          type="email" 
-          value={email} 
-          autoComplete="off" 
-          onChange={(e) => setEmail(e.target.value)} 
-        />
-      </div>
-
-      <div>
-        <label>Password</label>
-        <input 
-          id="password"
-          type="password" 
-          value={password} 
-          autoComplete="off" 
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter new password if you want to change it"
-        />
-      </div>
-
-      <button onClick={handleSave}>Save</button>
+          {isSelf && (
+            <div className="profile-columns">
+              <EditProfile key={profile.id} profile={profile} />
+              <DeleteUser user={profile} />
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };

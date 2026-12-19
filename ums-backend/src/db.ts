@@ -1,11 +1,17 @@
 import { Pool } from 'pg';
+import { config } from './config';
 
 const pool = new Pool({
-  user: process.env.DB_USER || 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  database: process.env.DB_NAME || 'mydatabase',
-  password: process.env.DB_PASSWORD,
-  port: Number(process.env.DB_PORT) || 5432,
+  user: config.DB_USER,
+  host: config.DB_HOST,
+  database: config.DB_NAME,
+  password: config.DB_PASSWORD,
+  port: config.DB_PORT,
+});
+
+// Without a listener, an error on an idle connection would stop the process.
+pool.on('error', (error) => {
+  console.error('Idle database connection failed:', error.message);
 });
 
 export default pool;
