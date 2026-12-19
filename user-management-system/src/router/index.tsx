@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route } from "react-router";
 import Login from "../components/Auth/Login";
 import Register from "../components/Auth/Register";
 import Profile from "../components/Layout/Profile";

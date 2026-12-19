@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../../redux/store";
 import { setUsers } from "../../redux/slices/userSlice";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import { fetchUsers, fetchUserById, deleteUserById } from "../../api/userApi";
 
 const UserList = () => {

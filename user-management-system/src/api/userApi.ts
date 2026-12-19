@@ -1,7 +1,7 @@
 import axios, { AxiosResponse } from "axios";
 import { User } from "../types/user";
 
-const apiBaseUrl = process.env.REACT_APP_API_BASE_URL;
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/users';
 
 if (!apiBaseUrl) {
   throw new Error("API base URL is not defined in environment variables.");

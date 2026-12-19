@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setProfile } from '../../redux/slices/userSlice';
 import { RootState } from '../../redux/store';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { fetchUserProfile, updateUserProfile } from '../../api/userApi';
 
 const Profile = () => {

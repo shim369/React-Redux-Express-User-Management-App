@@ -1,7 +1,7 @@
 import axios from "axios";
 import { User } from "../types/user";
 
-const apiBaseUrl = process.env.REACT_APP_API_BASE_URL;
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/users';
 
 export const loginUser = async (
   email: string,
