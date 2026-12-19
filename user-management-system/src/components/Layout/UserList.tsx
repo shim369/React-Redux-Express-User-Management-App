@@ -8,6 +8,7 @@ import { RootState } from "../../redux/store";
 import { joinedDate, matchesSearch, timeLeft } from "../../utils/user";
 import Avatar from "../Common/Avatar";
 import Icon from "../Common/Icon";
+import UserBadges from "../Common/UserBadges";
 
 const UserList = () => {
   const dispatch = useDispatch();
@@ -98,6 +99,7 @@ const UserList = () => {
                     <div className="table-user">
                       <Avatar user={user} />
                       <span>{user.username}</span>
+                      <UserBadges user={user} hideActive />
                     </div>
                   </td>
                   <td>{user.email}</td>

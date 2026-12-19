@@ -8,12 +8,14 @@ import { RootState } from "../../redux/store";
 import { joinedDate } from "../../utils/user";
 import Avatar from "../Common/Avatar";
 import Icon from "../Common/Icon";
+import UserBadges from "../Common/UserBadges";
 import DeleteUser from "./DeleteUser";
 import EditProfile from "./EditProfile";
 
 const Profile = () => {
   const dispatch = useDispatch();
-  const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
+  const currentUser = useSelector((state: RootState) => state.auth.user);
+  const currentUserId = currentUser?.id;
   const profile = useSelector((state: RootState) => state.user.profile);
   // Without an id in the URL, this is the signed-in user's own profile.
   const userId = useParams<{ userId: string }>().userId ?? String(currentUserId);
@@ -32,6 +34,7 @@ const Profile = () => {
   }, [dispatch, userId]);
 
   const isSelf = profile?.id === currentUserId;
+  const isAdmin = currentUser?.role === "admin";
 
   return (
     <div className="page">
@@ -57,13 +60,13 @@ const Profile = () => {
                 {profile.email} · Joined {joinedDate(profile)}
               </p>
             </div>
-            {isSelf && <span className="badge">You</span>}
+            <UserBadges user={profile} />
           </section>
 
-          {isSelf && (
+          {(isSelf || isAdmin) && (
             <div className="profile-columns">
-              <EditProfile key={profile.id} profile={profile} />
-              <DeleteUser user={profile} />
+              <EditProfile key={profile.id} profile={profile} isSelf={isSelf} />
+              <DeleteUser user={profile} isSelf={isSelf} />
             </div>
           )}
         </>

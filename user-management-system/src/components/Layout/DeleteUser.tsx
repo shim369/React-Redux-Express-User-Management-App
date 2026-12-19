@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
+import { useNavigate } from "react-router";
 import { errorMessage } from "../../api/client";
 import { deleteUserById } from "../../api/userApi";
 import { logout } from "../../redux/slices/authSlice";
 import { User } from "../../types/user";
 
-const DeleteUser = ({ user }: { user: User }) => {
+const DeleteUser = ({ user, isSelf }: { user: User; isSelf: boolean }) => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +18,11 @@ const DeleteUser = ({ user }: { user: User }) => {
     setError("");
     try {
       await deleteUserById(user.id);
-      dispatch(logout());
+      if (isSelf) {
+        dispatch(logout());
+      } else {
+        navigate("/");
+      }
     } catch (error) {
       setError(errorMessage(error, "Could not delete the account. Please try again."));
       setBusy(false);

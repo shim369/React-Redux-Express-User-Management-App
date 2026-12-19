@@ -4,13 +4,21 @@ import { errorMessage } from "../../api/client";
 import { updateUserProfile } from "../../api/userApi";
 import { updateCurrentUser } from "../../redux/slices/authSlice";
 import { setProfile } from "../../redux/slices/userSlice";
-import { User } from "../../types/user";
+import { Role, Status, User } from "../../types/user";
 
-const EditProfile = ({ profile }: { profile: User }) => {
+type EditProfileProps = {
+  profile: User;
+  /** When false, an admin is editing someone else and can also set the role and status. */
+  isSelf: boolean;
+};
+
+const EditProfile = ({ profile, isSelf }: EditProfileProps) => {
   const dispatch = useDispatch();
   const [username, setUsername] = useState(profile.username);
   const [email, setEmail] = useState(profile.email);
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState(profile.role);
+  const [status, setStatus] = useState(profile.status);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -19,6 +27,8 @@ const EditProfile = ({ profile }: { profile: User }) => {
     setUsername(user.username);
     setEmail(user.email);
     setPassword("");
+    setRole(user.role);
+    setStatus(user.status);
     setError("");
     setSaved(false);
   };
@@ -33,9 +43,12 @@ const EditProfile = ({ profile }: { profile: User }) => {
         username,
         email,
         ...(password && { password }),
+        ...(!isSelf && { role, status }),
       });
       dispatch(setProfile(user));
-      dispatch(updateCurrentUser(user));
+      if (isSelf) {
+        dispatch(updateCurrentUser(user));
+      }
       reset(user);
       setSaved(true);
     } catch (error) {
@@ -82,6 +95,24 @@ const EditProfile = ({ profile }: { profile: User }) => {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {!isSelf && (
+          <>
+            <label className="field">
+              Role
+              <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+            <label className="field">
+              Status
+              <select value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </label>
+          </>
+        )}
         {error && (
           <p role="alert" className="notice notice-error field-wide">
             {error}
