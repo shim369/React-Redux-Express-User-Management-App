@@ -45,7 +45,7 @@ export const login = async (req: Request, res: Response) => {
 
 export const updateProfile = async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     const { username, password, email } = req.body;
 
     const existingUser = await getUserById(id);
@@ -76,7 +76,7 @@ export const getUsers = async (req: Request, res: Response) => {
 
 export const getUserByIdController = async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     const user = await getUserById(id);
     if (user) {
       res.json(user);
@@ -91,7 +91,7 @@ export const getUserByIdController = async (req: Request, res: Response) => {
 
 export const deleteProfile = async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     await deleteUserFromModel(id);
     res.status(200).json({ message: 'User deleted successfully' });
   } catch (error) {
