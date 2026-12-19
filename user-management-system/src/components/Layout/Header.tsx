@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../../redux/slices/authSlice';
+import { logoutUser } from '../../api/authApi';
 import { RootState } from '../../redux/store';
 import "../../App.css";
 import { IconButton, Drawer, List, ListItem, ListItemText } from '@mui/material';
@@ -17,10 +18,11 @@ import { useState } from 'react';
 const Header = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.status === 'authenticated');
   const [open, setOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutUser();
     dispatch(logout());
     navigate('/login');
   };

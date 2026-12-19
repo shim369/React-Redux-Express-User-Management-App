@@ -1,9 +1,13 @@
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
+import { restoreSession, watchSession } from './redux/session';
 import { store } from './redux/store';
 import { BrowserRouter } from "react-router";
 import App from './App';
 import "./index.css";
+
+watchSession(store);
+void restoreSession(store);
 
 const rootElement = document.getElementById('root');
 

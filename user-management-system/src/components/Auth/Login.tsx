@@ -14,17 +14,8 @@ const Login = () => {
 
   const handleLogin = async () => {
     try {
-      const responseData = await loginUser(email, password);
-      const { token, user, success, message } = responseData;
-      
-      if (success) {
-        localStorage.setItem('authToken', token);
-        dispatch(login(user));
-        alert('Login successful');
-        navigate('/dashboard');
-      } else {
-        setError(message || 'Login failed');
-      }
+      dispatch(login(await loginUser(email, password)));
+      navigate('/dashboard');
     } catch (error) {
       if (axios.isAxiosError(error)) {
         setError('An error occurred during login. Please check your credentials and try again.');

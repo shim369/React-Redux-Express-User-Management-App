@@ -12,7 +12,7 @@ const UserList = () => {
   const location = useLocation();
   const isDashboard = location.pathname === "/dashboard";
   const isAuthenticated = useSelector(
-    (state: RootState) => state.auth.isAuthenticated
+    (state: RootState) => state.auth.status === 'authenticated'
   );
   const userId = useSelector((state: RootState) => state.auth.user?.id);
 
@@ -36,13 +36,9 @@ const UserList = () => {
   const handleDelete = async (id: number) => {
     if (window.confirm("Delete this user?")) {
       try {
-        const response = await deleteUserById(id);
-        if (response.status === 200) {
-          dispatch(setUsers(users.filter((user) => user.id !== id)));
-          alert("User deleted successfully");
-        } else {
-          alert("Failed to delete user");
-        }
+        await deleteUserById(id);
+        dispatch(setUsers(users.filter((user) => user.id !== id)));
+        alert("User deleted successfully");
       } catch (error) {
         console.error("Error deleting user:", error);
         alert("Error deleting user");

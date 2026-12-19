@@ -1,10 +1,10 @@
-import { User } from '../../types/user';
+import { ProfileInput, User } from '../../types/user';
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setProfile } from '../../redux/slices/userSlice';
 import { RootState } from '../../redux/store';
 import { useNavigate, useParams } from 'react-router';
-import { fetchUserProfile, updateUserProfile } from '../../api/userApi';
+import { fetchUserById, updateUserProfile } from '../../api/userApi';
 
 const Profile = () => {
   const { userId } = useParams<{ userId: string }>();
@@ -19,9 +19,8 @@ const Profile = () => {
   useEffect(() => {
     if (userId) {
       const fetchProfile = async () => {
-        const token = localStorage.getItem('authToken');
         try {
-          const userProfile = await fetchUserProfile(userId, token);
+          const userProfile = await fetchUserById(userId);
           dispatch(setProfile(userProfile));
         } catch (error) {
           console.error('Failed to fetch profile:', error);
@@ -34,7 +33,7 @@ const Profile = () => {
   const handleSave = async () => {
     try {
       if (userId) {
-        const updateData: Partial<User> = { username, email };
+        const updateData: ProfileInput = { username, email };
   
         if (password) {
           updateData.password = password;

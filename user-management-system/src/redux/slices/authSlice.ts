@@ -1,36 +1,38 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { User } from '../../types/user';
-
-const token = localStorage.getItem('authToken');
-const user = token ? JSON.parse(localStorage.getItem('user') || 'null') : null;
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { Session, User } from "../../types/user";
 
 export interface AuthState {
-  isAuthenticated: boolean;
+  /** "checking" until the API has told whether the session cookie is still valid. */
+  status: "checking" | "authenticated" | "guest";
   user: User | null;
-};
+  expiresAt: string | null;
+}
 
 const initialState: AuthState = {
-  isAuthenticated: !!token,
-  user: user,
+  status: "checking",
+  user: null,
+  expiresAt: null,
 };
 
 const authSlice = createSlice({
-  name: 'auth',
+  name: "auth",
   initialState,
   reducers: {
-    login: (state, action: PayloadAction<User>) => {
-      state.isAuthenticated = true;
-      state.user = action.payload;
-      localStorage.setItem('user', JSON.stringify(action.payload));
+    login: (state, action: PayloadAction<Session>) => {
+      state.status = "authenticated";
+      state.user = action.payload.user;
+      state.expiresAt = action.payload.expiresAt;
     },
     logout: (state) => {
-      state.isAuthenticated = false;
+      state.status = "guest";
       state.user = null;
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('user');
+      state.expiresAt = null;
+    },
+    updateCurrentUser: (state, action: PayloadAction<User>) => {
+      state.user = action.payload;
     },
   },
 });
 
-export const { login, logout } = authSlice.actions;
+export const { login, logout, updateCurrentUser } = authSlice.actions;
 export default authSlice.reducer;
