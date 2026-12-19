@@ -1,7 +1,8 @@
+import { ipKeyGenerator } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserWithPassword } from './models/user';
+import type { UserChanges, UserWithPassword } from './models/user';
 
 // The database is replaced by an array. Everything above the model runs for real.
 const db = vi.hoisted(() => ({ rows: [] as UserWithPassword[], nextId: 1 }));
@@ -19,24 +20,27 @@ vi.mock('./models/user', () => {
       db.rows.find((row) => row.email === email.toLowerCase()) ?? null,
     createUser: async (username: string, email: string, password: string) => {
       if (db.rows.some((row) => row.email === email)) throw Object.assign(new Error('duplicate'), { code: '23505' });
-      const row = { id: db.nextId++, username, email, password, created_at: new Date() };
+      const row = { id: db.nextId++, username, email, password, created_at: new Date(), role: 'user' as const, status: 'active' as const };
       db.rows.push(row);
       return toPublic(row);
     },
-    updateUser: async (id: number, username: string, email: string, password: string | null) => {
+    updateUser: async (id: number, changes: UserChanges) => {
       const row = find(id);
       if (!row) return null;
-      Object.assign(row, { username, email, password: password ?? row.password });
+      const { username, email, passwordHash = row.password, role = row.role, status = row.status } = changes;
+      Object.assign(row, { username, email, password: passwordHash, role, status });
       return toPublic(row);
     },
     deleteUser: async (id: number) => {
+      const before = db.rows.length;
       db.rows = db.rows.filter((row) => row.id !== id);
-      return true;
+      return db.rows.length < before;
     },
   };
 });
 
 const { default: app } = await import('./app');
+const { loginLimiter, registerLimiter } = await import('./middleware/rateLimit');
 
 const aiko = { username: 'Aiko Tanaka', email: 'aiko@example.com', password: 'correct-horse' };
 const ken = { username: 'Ken Sato', email: 'ken@example.com', password: 'battery-staple' };
@@ -50,6 +54,10 @@ const signIn = async (user: typeof aiko) => {
 
 beforeEach(() => {
   db.rows = [];
+  // The limits are real, so each test starts with fresh counters for the local address.
+  for (const ip of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
+    for (const limiter of [loginLimiter, registerLimiter]) limiter.resetKey(ipKeyGenerator(ip));
+  }
 });
 
 describe('register', () => {
@@ -149,6 +157,50 @@ describe('access', () => {
   });
 });
 
+describe('admin', () => {
+  const signInAdmin = async () => {
+    const admin = await signIn(aiko);
+    db.rows[0]!.role = 'admin';
+    const other = await signIn(ken);
+    return { admin, other };
+  };
+  const kenProfile = { username: ken.username, email: ken.email };
+
+  it('edits and deletes other users without losing the session', async () => {
+    const { admin, other } = await signInAdmin();
+    await admin.agent.put(`/api/users/${other.id}`).send({ ...kenProfile, username: 'Ken S' }).expect(200);
+    await admin.agent.delete(`/api/users/${other.id}`).expect(204);
+    await admin.agent.delete(`/api/users/${other.id}`).expect(404);
+    await admin.agent.get('/api/users/me').expect(200);
+  });
+
+  it('suspends a user, which ends the session and blocks login', async () => {
+    const { admin, other } = await signInAdmin();
+    await admin.agent.put(`/api/users/${other.id}`).send({ ...kenProfile, status: 'suspended' }).expect(200);
+    await other.agent.get('/api/users/me').expect(401);
+    const credentials = { email: ken.email, password: ken.password };
+    await request(app).post('/api/users/login').send(credentials).expect(403);
+
+    await admin.agent.put(`/api/users/${other.id}`).send({ ...kenProfile, status: 'active' }).expect(200);
+    await request(app).post('/api/users/login').send(credentials).expect(200);
+  });
+
+  it('cannot be gained by registering or by editing yourself', async () => {
+    await request(app).post('/api/users/register').send({ ...ken, email: 'x@example.com', role: 'admin' }).expect(201);
+    expect(db.rows[0]?.role).toBe('user');
+    const { agent, id } = await signIn(ken);
+    await agent.put(`/api/users/${id}`).send({ ...kenProfile, role: 'admin' }).expect(403);
+    expect(db.rows.every((row) => row.role === 'user')).toBe(true);
+  });
+
+  it('cannot change its own role or status', async () => {
+    const { admin } = await signInAdmin();
+    const body = { username: aiko.username, email: aiko.email };
+    await admin.agent.put(`/api/users/${admin.id}`).send({ ...body, role: 'user' }).expect(403);
+    await admin.agent.put(`/api/users/${admin.id}`).send({ ...body, status: 'suspended' }).expect(403);
+  });
+});
+
 describe('requests', () => {
   it('answers 400 to malformed JSON and 404 to a bad id', async () => {
     await request(app).post('/api/users/login').set('Content-Type', 'application/json').send('{').expect(400);
@@ -163,7 +215,6 @@ describe('requests', () => {
     expect(bad.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  // Last: it uses up the login limit for this address.
   it('blocks repeated failed logins', async () => {
     let status = 0;
     for (let i = 0; i < 11 && status !== 429; i++) {

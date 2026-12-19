@@ -59,7 +59,8 @@ a:hover {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -170,7 +171,7 @@ input {
   font-weight: 600;
 }
 
-.field input {
+.field :is(input, select) {
   width: 100%;
   min-height: 46px;
   padding: 0 14px;
@@ -179,6 +180,14 @@ input {
   background: var(--surface);
   font-size: 0.9375rem;
   font-weight: 400;
+}
+
+.field select {
+  padding-right: 40px;
+  appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6175' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 16px;
 }
 
 input::placeholder {
@@ -540,6 +549,16 @@ input::placeholder {
   color: #166534;
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.badge-admin {
+  background: var(--accent-soft);
+  color: #3730a3;
+}
+
+.badge-suspended {
+  background: #fee4e2;
+  color: var(--danger-dark);
 }
 
 .profile-columns {

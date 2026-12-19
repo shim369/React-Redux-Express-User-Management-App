@@ -7,18 +7,19 @@ import * as authApi from "./api/authApi";
 import * as userApi from "./api/userApi";
 import App from "./App";
 import { login, logout } from "./redux/slices/authSlice";
+import { User } from "./types/user";
 import { createStore } from "./redux/store";
 
 vi.mock("./api/authApi");
 vi.mock("./api/userApi");
 
-const aiko = { id: 1, username: "Aiko Tanaka", email: "aiko@example.com", created_at: "2026-12-02T03:00:00Z" };
-const ken = { id: 2, username: "Ken Sato", email: "ken@example.com", created_at: "2026-11-28T03:00:00Z" };
+const aiko = { id: 1, username: "Aiko Tanaka", email: "aiko@example.com", created_at: "2026-12-02T03:00:00Z", role: "user", status: "active" } as const;
+const ken = { id: 2, username: "Ken Sato", email: "ken@example.com", created_at: null, role: "user", status: "active" } as const;
 const session = { user: aiko, expiresAt: new Date(Date.now() + 3600_000).toISOString() };
 
-const open = (path: string, signedIn = true) => {
+const open = (path: string, signedIn = true, user: User = aiko) => {
   const store = createStore();
-  store.dispatch(signedIn ? login(session) : logout());
+  store.dispatch(signedIn ? login({ ...session, user }) : logout());
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
@@ -98,6 +99,39 @@ describe("profile", () => {
     expect(userApi.deleteUserById).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Yes, delete Aiko" }));
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+});
+
+describe("admin", () => {
+  const admin: User = { ...aiko, role: "admin" };
+
+  it("suspends another user and stays signed in as itself", async () => {
+    vi.mocked(userApi.updateUserProfile).mockResolvedValue({ ...ken, status: "suspended" });
+    const { user, store } = open("/profile/2", true, admin);
+    await user.selectOptions(await screen.findByLabelText("Status"), "suspended");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Changes saved.")).toBeInTheDocument();
+    expect(userApi.updateUserProfile).toHaveBeenCalledWith(2, {
+      username: ken.username,
+      email: ken.email,
+      role: "user",
+      status: "suspended",
+    });
+    expect(store.getState().auth.user).toEqual(admin);
+  });
+
+  it("returns to the list after deleting another user", async () => {
+    const { user } = open("/profile/2", true, admin);
+    await user.click(await screen.findByRole("button", { name: "Delete user…" }));
+    await user.click(screen.getByRole("button", { name: "Yes, delete Ken" }));
+    expect(await screen.findByRole("heading", { name: "Users" })).toBeInTheDocument();
+  });
+
+  it("does not offer its own role or status", async () => {
+    vi.mocked(userApi.fetchUserById).mockResolvedValue(admin);
+    open("/profile", true, admin);
+    expect(await screen.findByLabelText("Name")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Role")).not.toBeInTheDocument();
   });
 });
 

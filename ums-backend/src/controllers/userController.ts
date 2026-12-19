@@ -31,6 +31,12 @@ export const login: RequestHandler = async (req, res) => {
     return;
   }
 
+  // Told only to someone who knows the password.
+  if (found.status !== 'active') {
+    res.status(403).json({ error: 'This account is suspended.' });
+    return;
+  }
+
   const { password: _hash, ...user } = found;
   res.json({ user, expiresAt: startSession(res, user.id) });
 };
@@ -58,11 +64,20 @@ export const getUser: RequestHandler = async (req, res) => {
   res.json(user);
 };
 
-// requireSelf has already checked that :id is the signed-in user.
+// requireSelfOrAdmin has already checked who may change :id.
 export const updateProfile: RequestHandler = async (req, res) => {
-  const { username, email, password } = updateSchema.parse(req.body);
-  const passwordHash = password ? await bcrypt.hash(password, SALT_ROUNDS) : null;
-  const user = await updateUser(res.locals.user.id, username, email, passwordHash);
+  const { password, role, status, ...profile } = updateSchema.parse(req.body);
+  const id = idSchema.safeParse(req.params.id);
+  const { user: currentUser } = res.locals;
+
+  // Admins cannot change their own role or status, so they cannot lock themselves out.
+  if ((role || status) && (currentUser.role !== 'admin' || currentUser.id === id.data)) {
+    res.status(403).json({ error: 'Only another admin can change the role or status.' });
+    return;
+  }
+
+  const passwordHash = password ? await bcrypt.hash(password, SALT_ROUNDS) : undefined;
+  const user = id.success ? await updateUser(id.data, { ...profile, passwordHash, role, status }) : null;
   if (!user) {
     res.status(404).json({ error: 'User not found.' });
     return;
@@ -70,8 +85,12 @@ export const updateProfile: RequestHandler = async (req, res) => {
   res.json(user);
 };
 
-export const deleteProfile: RequestHandler = async (_req, res) => {
-  await deleteUser(res.locals.user.id);
-  endSession(res);
+export const deleteProfile: RequestHandler = async (req, res) => {
+  const id = idSchema.safeParse(req.params.id);
+  if (!id.success || !(await deleteUser(id.data))) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+  if (id.data === res.locals.user.id) endSession(res);
   res.status(204).end();
 };

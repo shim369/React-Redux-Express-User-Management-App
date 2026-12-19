@@ -11,12 +11,12 @@ declare global {
   }
 }
 
-/** Requires a valid session whose user still exists. */
+/** Requires a valid session whose user still exists and is not suspended. */
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const session = readSession(req.cookies[SESSION_COOKIE]);
   const user = session && (await getUserById(session.userId));
 
-  if (!session || !user) {
+  if (!session || user?.status !== 'active') {
     endSession(res);
     res.status(401).json({ error: 'Please log in.' });
     return;
@@ -27,9 +27,10 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
-/** Lets users change only their own account. Use after requireAuth. */
-export const requireSelf: RequestHandler = (req, res, next) => {
-  if (String(res.locals.user.id) !== req.params.id) {
+/** Lets users change their own account, and admins change every account. Use after requireAuth. */
+export const requireSelfOrAdmin: RequestHandler = (req, res, next) => {
+  const { id, role } = res.locals.user;
+  if (role !== 'admin' && String(id) !== req.params.id) {
     res.status(403).json({ error: 'You can only change your own account.' });
     return;
   }

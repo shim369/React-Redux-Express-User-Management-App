@@ -12,7 +12,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migrate": "tsx src/migrate.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "set-role": "tsx src/setRole.ts"
   },
   "license": "ISC",
   "dependencies": {

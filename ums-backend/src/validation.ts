@@ -8,6 +8,9 @@ const password = z
   .min(8, 'Use at least 8 characters for the password.')
   .refine((value) => Buffer.byteLength(value) <= 72, 'The password is too long (72 bytes at most).');
 
+export const roleSchema = z.enum(['user', 'admin']);
+const status = z.enum(['active', 'suspended']);
+
 export const registerSchema = z.object({ username, email, password });
 
 export const loginSchema = z.object({
@@ -15,6 +18,6 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password.').max(200),
 });
 
-export const updateSchema = z.object({ username, email, password: password.optional() });
+export const updateSchema = z.object({ username, email, password: password.optional(), role: roleSchema.optional(), status: status.optional() });
 
 export const idSchema = z.coerce.number().int().positive().max(2147483647);

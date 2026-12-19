@@ -1,8 +1,14 @@
+export type Role = "user" | "admin";
+export type Status = "active" | "suspended";
+
 export type User = {
   id: number;
   username: string;
   email: string;
-  created_at: string;
+  /** Null for users from before the date was recorded. */
+  created_at: string | null;
+  role: Role;
+  status: Status;
 };
 
 export type Session = {
@@ -15,4 +21,6 @@ export type ProfileInput = {
   username: string;
   email: string;
   password?: string;
+  role?: Role;
+  status?: Status;
 };

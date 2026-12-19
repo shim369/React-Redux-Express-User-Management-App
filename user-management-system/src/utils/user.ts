@@ -7,9 +7,9 @@ export const initials = (name: string): string => {
   return (first + last).toUpperCase();
 };
 
-/** YYYY-MM-DD in the viewer's time zone. */
+/** YYYY-MM-DD in the viewer's time zone, or "Unknown". */
 export const joinedDate = (user: User): string =>
-  new Date(user.created_at).toLocaleDateString("sv-SE");
+  user.created_at ? new Date(user.created_at).toLocaleDateString("sv-SE") : "Unknown";
 
 export const matchesSearch = (user: User, search: string): boolean => {
   const text = search.trim().toLowerCase();
